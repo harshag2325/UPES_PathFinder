@@ -17,7 +17,7 @@ The diagram is schematic. Routes use the uploaded graph's metre weights. A walki
 - Dry walking uses the original morning graph at hours 8, 9 and 10 and the normal graph otherwise. Rain takes precedence over the hour.
 - The source has 240 possible IDs, 231 distinct numbered positions, and some unused points. Unconnected IDs are excluded from selectors.
 - Fire Station uses node 139 and Team Orange uses 123 based on the diagram and edge comments. Blocks 7 and 8 share junction 94 in the original dataset. The two buildings numbered 6 and 7 are separate from road points 6 and 7. The duplicate node 136 uses the position near the girls' hostel. These choices have not been verified on site.
-- Parallel edges use their lowest weight per mode. Roads are drawn between connected endpoints. They show network topology rather than surveyed road geometry.
+- Parallel edges use their lowest weight per mode. The original 302 solid and dashed lines are preserved separately from the routing graph. The green route connects graph points. The map opens without a highlighted path. Zoom in to read the numbered circles on small screens.
 
 ## Maintenance
 

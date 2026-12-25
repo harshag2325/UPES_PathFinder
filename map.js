@@ -1,14 +1,11 @@
 const $ = id => document.getElementById(id);
 const svg = $('canvas');
-const palette = {
-  academic:['Academic buildings','#bedaff','#729dcf','#173d6c'],
-  hostel:['Hostels','#ffe5a6','#d7af5b','#694914'],
-  sport:['Sports','#b1dfb5','#78b986','#205b35'],
-  food:['Food & cafés','#ffcebb','#ea9679','#823f26'],
-  social:['Shared spaces','#b4e5e1','#75bdb7','#175454'],
-  service:['Campus services','#dfd6f5','#ac9ad7','#493574']
-};
-const alias = {'Boys Hostel 1':157,'Girls Hostel 1':137,'7th Block':94,'8th Block':94,'GYM':11};
+const palette = [
+  ['Academic buildings','#dae8fc'],['Hostels','#fff2cc'],
+  ['Sports & grounds','#d5e8d4'],['Cafés','#bac8d3'],
+  ['Services & food courts','#f8cecc'],['Shared spaces','#b0e3e6']
+];
+const alias = {'Ground':128,'Laboratory Block':153,'Boys Hostel 1':157,'Girls Hostel 1':137,'7th Block':94,'8th Block':94,'GYM':11};
 const named = new Map(Object.entries(places).map(([id,title])=>[title,+id]));
 const labelOf = n => places[n] || 'Node '+n;
 function shape(parent,tag,attributes={},label='') {
@@ -18,60 +15,64 @@ function shape(parent,tag,attributes={},label='') {
   parent.append(el);
   return el;
 }
-for(const [label,fill] of Object.values(palette)) {
+for(const [label,fill] of palette) {
   const row=document.createElement('div');
   const dot=document.createElement('b');
   dot.style.background=fill;
   row.append(dot,label);
   $('legend').append(row);
 }
-const roads=edges.map(([a,b])=>'M'+points[a]+'L'+points[b]).join('');
-for(const [stroke,width] of [['#c4d0c6',15],['#ffffff',11]]) {
-  shape(svg,'path',{d:roads,stroke,'stroke-width':width,'stroke-linecap':'round',fill:'none'});
-}
+// Preserve bends and boundaries from the campus drawing.
+roadPaths.forEach((d,index)=>shape(svg,'path',{
+  d,stroke:index?'#555':'#818783','stroke-width':index?1.55:1,
+  'vector-effect':'non-scaling-stroke','stroke-dasharray':index?'5 4':'none',
+  'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'
+}));
 const labels=shape(svg,'g');
 const compact=shape(svg,'g',{display:'none'});
 const sites=shape(svg,'g');
 svg.append(labels,compact);
-for(const [x,y,w,h,title,kind] of buildings) {
-  const [,fill,stroke,ink]=palette[kind];
+for(const [x,y,w,h,title,fill,stroke,ellipse,rounded] of buildings) {
+  const ink='#212b2b';
   const id=named.get(title) ?? alias[title];
   const group=shape(sites,'g',id==null?{}:{class:'place','data-point':id});
   shape(group,'title',{},id==null?title:'Select '+labelOf(id));
-  shape(group,'rect',{x,y,width:w,height:h,rx:Math.min(w/5,h/5,14),fill,stroke,'stroke-width':1.8});
-  if(title==='Playground'){
-    const field=shape(group,'g',{fill:'none',stroke:'#fff','stroke-width':4,opacity:.78});
-    shape(field,'rect',{x:x+19,y:y+28,width:w-38,height:h-56,rx:3});
-    shape(field,'path',{d:'M69 992H291 M122 722v64h116v-64 M122 1262v-64h116v64'});
-    shape(field,'circle',{cx:180,cy:992,r:57});
-  }
+  const outline={fill,stroke,'stroke-width':1.4};
+  if(ellipse)shape(group,'ellipse',{cx:x+w/2,cy:y+h/2,rx:w/2,ry:h/2,...outline});
+  else shape(group,'rect',{x,y,width:w,height:h,rx:rounded?11:0,...outline});
   if(!title) continue;
-  const short={'Playground':'Ground','Library':'Library','1st Block':'Block 1','11th Block':'Block 11','Food Court 1':'Food','Fire Station':'Fire Stn','Girls Hostel 2':'Hostels','Boys Hostel 1':'Hostel','MAC':'MAC','Main Gate':'Gate','Laboratory':'Lab','10th Block':'Block 10','Team Orange':'Team Orange','Gandhi Chowk':'Chowk'};
+  const short={'Ground':'Ground','Library':'Library','1st Block':'Block 1','11th Block':'Block 11','Food Court 1':'Food','Fire Station':'Fire Stn','Girls Hostel 2':'Hostels','Boys Hostel 1':'Hostel','MAC':'MAC','Main Gate':'Gate','Laboratory Block':'Lab','10th Block':'Block 10','Team Orange':'Team Orange','Gandhi Chowk':'Chowk'};
   if(short[title]){
     shape(compact,'text',{x:x+w/2-(title==='Main Gate'?48:0),y:y+h/2+13,fill:ink,stroke:'#ffffff','stroke-width':8,'paint-order':'stroke','font-size':45},short[title]);
   }
-  const vertical=h>w*1.8 && title!=='Playground';
+  const vertical=w<66 && h>2*w;
   const width=vertical?h:w, height=vertical?w:h;
   let lines=[title];
-  if (title.includes(' ') && title.length*12>width && height>45) {
+  if (title.includes(' ') && title.length*9>width && height>45) {
     const parts=title.split(' ');
     const at=parts.length===2?1:parts.length-1;
     lines=[parts.slice(0,at).join(' '),parts.slice(at).join(' ')];
   }
-  const size=Math.min(24,(width-9)/(Math.max(...lines.map(l=>l.length))*.56),height/(lines.length*1.28));
-  const cx=x+w/2-(title==='Main Gate'?45:0),cy=y+h/2+(title==='9th Block'?36:0);
+  const size=Math.min(17,(width-9)/(Math.max(...lines.map(l=>l.length))*.56),height/(lines.length*1.28));
+  // Shift text only, keeping the underlying locations fixed.
+  const offsets={'Main Gate':[-45,0],'9th Block':[0,-5],'11th Block':[-20,0],
+    '10th Block':[0,-21],'Hubble':[0,-12],'Food Court 1':[0,-15],
+    '6th Block':[8,0],'Temple':[9,0],'Frisco':[0,-7],'2nd Block':[-10,-10]};
+  const [dx,dy]=offsets[title] || [0,0];
+  const cx=x+w/2+dx,cy=y+h/2+dy;
   lines.forEach((line,i)=>shape(labels,'text',{x:cx,y:cy+(i-(lines.length-1)/2)*size*1.07,
     'dominant-baseline':'central',fill:ink,'font-size':size,
     transform:vertical?'rotate(-90 '+cx+' '+cy+')':''},line));
 }
-const routeLayer=shape(svg,'g',{'pointer-events':'none'});
 const nodeLayer=shape(svg,'g',{display:'none'});
+const routeLayer=shape(svg,'g',{'pointer-events':'none'});
 const pins=shape(svg,'g',{'pointer-events':'none'});
 let currentPath=[],showingRoute=false;
 let cx=915,cy=708,zoom=1,base=1,width=1,height=1;
 function render(){
   const z=base*zoom;
-  const overview=z<.38;
+  const overview=z<.34;
+  nodeLayer.classList.toggle('dots',overview);
   if (overview !== (compact.getAttribute('display')==='inline')) {
     compact.setAttribute('display',overview?'inline':'none');
     labels.setAttribute('display',overview?'none':'inline');
@@ -91,7 +92,7 @@ function draw(path){
   if(!currentPath.length)return;
   const coords=currentPath.map(n=>points[n]).join(' ');
   if(currentPath.length>1){
-    for(const [stroke,weight] of [['#fff',10],['#305deb',6]]){
+    for(const [stroke,weight] of [['#fff',10],['#129656',5]]){
       shape(routeLayer,'polyline',{points:coords,fill:'none',stroke,'stroke-width':weight,
         'stroke-linejoin':'round','stroke-linecap':'round','vector-effect':'non-scaling-stroke',
         pathLength:1,'stroke-dasharray':'1 1',class:'trace'});
@@ -149,17 +150,19 @@ $('layers').onclick=()=>{
   $('key').hidden=!$('key').hidden;
   $('layers').setAttribute('aria-expanded',String(!$('key').hidden));
 };
-$('ids').onchange=()=>{
+$('ids').onchange=event=>{
   if($('ids').checked && !nodeLayer.childElementCount){
     points.forEach((point,id)=>{
-      if(!point || !edges.some(([a,b])=>a===id||b===id))return;
-      const g=shape(nodeLayer,'g',{'data-point':id,transform:'translate('+point+')',cursor:'pointer'});
-      shape(g,'circle',{r:10,fill:'white',stroke:'#526e65'});
-      shape(g,'text',{y:4,'font-size':11},String(id));
+      if(!point)return;
+      const active=edges.some(([a,b])=>a===id||b===id);
+      const g=shape(nodeLayer,'g',{transform:'translate('+point+')',...(active?{'data-point':id,cursor:'pointer'}:{'pointer-events':'none'})});
+      shape(g,'title',{},labelOf(id)+(active?'':' · Not connected'));
+      shape(g,'circle',{r:10.5,fill:'#ffffffed',stroke:'#555','stroke-width':1.2});
+      shape(g,'text',{y:4,'font-size':id>99?10:12},String(id));
     });
   }
   nodeLayer.setAttribute('display',$('ids').checked?'inline':'none');
-  if($('ids').checked && base*zoom<.85)adjust(.85/(base*zoom));
+  if(event && $('ids').checked && base*zoom<.85)adjust(.85/(base*zoom));
 };
 svg.addEventListener('wheel',e=>{
   if(innerWidth<=800 && !$('map').classList.contains('expanded') && !e.ctrlKey)return;

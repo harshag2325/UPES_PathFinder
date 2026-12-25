@@ -65,10 +65,7 @@ function update(){
   length.textContent=distance+' m';
   status.replaceChildren(length,walk.checked?'≈ '+Math.ceil(distance/75)+' min walk':'Driving route');
   action.innerHTML=routeButton;
-  action.onclick=()=>{
-    focusPath();
-    if(innerWidth<=800)$('map').scrollIntoView({block:'start'});
-  };
+  action.onclick=showRoute;
   for(const n of path){
     if(n!==a && n!==b && !places[n])continue;
     const row=document.createElement('li');
@@ -93,15 +90,25 @@ document.addEventListener('keydown',e=>{
 });
 $('swap').onclick=()=>{[from.value,to.value]=[to.value,from.value];update();};
 document.querySelectorAll('.preferences input,#hour,.planner select').forEach(el=>el.addEventListener('input',update));
+function showRoute(){
+  if (!currentPath.length) update();
+  focusPath();
+  if(innerWidth<=800)$('map').scrollIntoView({block:'start'});
+}
 function reset(){
   from.value=0;to.value=190;
   walk.checked=dry.checked=true;
   $('hour').value=8;
   $('steps').open=$('manual').open=false;
-  $('ids').checked=false;
+  $('ids').checked=true;
   $('ids').onchange();
   if(!$('key').hidden)$('layers').click();
   fit();update();
+  // Open with the full campus unobstructed until a route is requested.
+  draw(null);
+  $('steps').hidden=true;
+  $('status').textContent='Choose two places or select points on the map.';
+  $('focus').onclick=showRoute;
 }
 $('reset').onclick=reset;
 reset();
